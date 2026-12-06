@@ -1,18 +1,30 @@
-import PEMB from './pembahasan.json';
+import PEMB1 from './pembahasan.json';
+import PEMB2 from './pembahasan-tiu2.json';
+
+// Daftar kuis. 'do' = nama Durable Object (status sesi + progres) tiap kuis.
+// TIU 1 tetap memakai nama 'utama' supaya sesi dan progres lama tidak hilang.
+const KUIS = {
+  tiu1: { pemb: PEMB1, do: 'utama' },
+  tiu2: { pemb: PEMB2, do: 'tiu2' },
+};
 
 const J = (o, s = 200) =>
   new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export default {
   async fetch(req, env) {
-    const p = new URL(req.url).pathname;
+    const u = new URL(req.url);
+    const p = u.pathname;
     if (!p.startsWith('/api/')) return new Response('Not found', { status: 404 });
     const pin = env.GURU_PIN || '';
     const guruOk = !pin || req.headers.get('x-guru-pin') === pin;
-    const stub = env.KELAS.get(env.KELAS.idFromName('utama'));
+    const qk = u.searchParams.get('q') || 'tiu1';
+    const kz = Object.hasOwn(KUIS, qk) ? KUIS[qk] : null;
+    if (!kz) return J({ error: 'kuis tidak dikenal' }, 404);
+    const stub = env.KELAS.get(env.KELAS.idFromName(kz.do));
     const fwd = (path, init) => stub.fetch('https://do' + path, init);
 
-    if (p === '/api/pembahasan') return guruOk ? J(PEMB) : J({ error: 'pin' }, 401);
+    if (p === '/api/pembahasan') return guruOk ? J(kz.pemb) : J({ error: 'pin' }, 401);
     if (p === '/api/sesi') {
       if (req.method === 'GET') return fwd('/sesi');
       if (req.method === 'POST') {
