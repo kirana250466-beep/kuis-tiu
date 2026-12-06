@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kuis TPA: 7 Jurus Terlarang</title>
+<title>Kuis TIU</title>
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#1f2328;--mut:#666d78;--line:#e2ddd2;--ac:#1d5fd1;--acf:#fff;--ok:#157a3d;--okb:#e3f5e9;--bad:#b3261e;--badb:#fde8e6;--warn:#8a5a00;--warnb:#fff3d6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161a;--card:#1d2026;--ink:#e8e8e6;--mut:#a0a4ad;--line:#2d313a;--ac:#7aa7ff;--acf:#0b1b3a;--ok:#5fd68a;--okb:#12301d;--bad:#ff8a80;--badb:#3a1714;--warn:#f2c46b;--warnb:#33270a;color-scheme:dark}}
@@ -34,16 +34,22 @@ math{font-size:1.1em}math[display="block"]{display:block math;margin:.5em 0;over
 .bh{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
 table.t{width:100%;border-collapse:collapse;font-size:.9rem}table.t td,table.t th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
 .mut{color:var(--mut)}
+.op img,.bh img{max-width:100%;height:auto;background:#fff;border-radius:6px}.op img{width:min(150px,100%)}
+.an{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0}.an img{width:clamp(70px,22vw,140px);height:auto;background:#fff;border-radius:6px}
+.bh table.im td,.bh table.im th{border:0;text-align:center;vertical-align:bottom;font-size:.85rem}.bh table.im img{width:clamp(80px,26vw,150px)}
 </style>
 </head>
 <body>
 <div id="app" class="w"></div>
 <script>
-let Q=[],PEMB={},PIN='',OFF=0;
-const T=n=>n<=5?30:n<=30?210:60,LK='tpa7:',A=document.getElementById('app'),now=()=>Date.now()+OFF;
+let Q=[],PEMB={},PIN='',OFF=0,QID='tiu1',LK='tpa7:';const QS={};
+const QZ=[{id:'tiu1',judul:'TIU 1',soal:'/soal.json',lk:'tpa7:'},{id:'tiu2',judul:'TIU 2',soal:'/soal-tiu2.json',lk:'tpa7-tiu2:'}],NK='tpa7:last';
+const T=n=>n<=5?30:n<=30?210:60,A=document.getElementById('app'),now=()=>Date.now()+OFF;
+const zj=()=>(QZ.find(z=>z.id===QID)||QZ[0]).judul;
+function setQ(id){QID=id;Q=QS[id]||[];LK=QZ.find(z=>z.id===id).lk;S=undefined;stu=[];armed='';note=''}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let S=undefined,P=null,nama='',uid='',guru=false,canW=true,view='login',stu=[],note='',armed='',chain=Promise.resolve();
-const api=(p,o={})=>fetch('/api/'+p,{cache:'no-store',...o,headers:{'content-type':'application/json','x-guru-pin':PIN}});
+const api=(p,o={})=>fetch('/api/'+p+(p.includes('?')?'&':'?')+'q='+QID,{cache:'no-store',...o,headers:{'content-type':'application/json','x-guru-pin':PIN}});
 const inact=()=>S?(S.pz||0)+(S.pzAt?now()-S.pzAt:0):0;
 const fresh=()=>({nama,e:S?S.epoch:0,i:0,a:{},t0:null,ip0:0,u:0});
 const slug=s=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'x'+[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7).toString(36);
@@ -60,20 +66,23 @@ function ensureT(){if(S&&S.status==='on'&&P&&P.i<Q.length&&P.a[P.i]===undefined&
 const rem=q=>Math.max(0,T(q.n)-(now()-P.t0-(inact()-P.ip0))/1000);
 
 async function poll(){
-  if(view==='login')return;
+  if(view==='login'||view==='pick')return;
+  const z=QID;
   try{
     const r=await api('sesi');if(!r.ok)throw 0;const j=await r.json();
+    if(z!==QID)return;
     OFF=j.now-Date.now();const o=JSON.stringify(S);S=j.sesi;
     if(o!==JSON.stringify(S)){sync();if(view==='guru')rCtl();else render()}
-  }catch(e){if(S===undefined){S=null;if(view==='quiz')render()}}
-  if(view==='guru')try{const r=await api('progres');if(r.ok){stu=await r.json();rStu()}}catch(e){}
+  }catch(e){if(z===QID&&S===undefined){S=null;if(view==='quiz')render()}}
+  if(view==='guru'&&z===QID)try{const r=await api('progres');if(r.ok&&z===QID){stu=await r.json();rStu()}}catch(e){}
 }
 async function login(raw,pin){
   nama=raw.trim().replace(/\s+/g,' ').slice(0,40);if(!nama)return;
-  try{localStorage.setItem(LK+'last',nama)}catch(e){}
+  try{localStorage.setItem(NK,nama)}catch(e){}
   guru=nama.toLowerCase()==='ferdi';uid=slug(nama);
+  const hz=QZ.find(z=>z.id===location.hash.slice(1));
   if(guru){
-    PIN=pin||'';
+    PIN=pin||'';setQ(hz?hz.id:'tiu1');
     try{
       const r=await api('pembahasan');
       if(r.status===401){rLogin(PIN?'PIN salah.':'Masukkan PIN guru.',true);return}
@@ -81,14 +90,30 @@ async function login(raw,pin){
     }catch(e){rLogin('Tidak bisa terhubung ke server.',false);return}
     view='guru';P=null;render();await poll();return;
   }
-  PIN='';view='quiz';P=null;render();await poll();
+  PIN='';
+  if(hz){await pilih(hz.id);return}
+  view='pick';P=null;render();
+}
+async function pilih(id){
+  setQ(id);P=null;view='quiz';
+  try{history.replaceState(null,'','#'+id)}catch(e){}
+  render();await poll();
   const L=lget();let R=null;
   try{const r=await api('progres/'+uid);if(r.ok)R=await r.json()}catch(e){}
+  if(QID!==id||view!=='quiz')return;
   P=(R&&(!L||(R.u||0)>=(L.u||0)))?R:L;
   if(!P)P=fresh();else P.nama=nama;
   sync();render();
 }
-function logout(){view='login';P=null;guru=false;PIN='';render()}
+function ganti(){view='pick';P=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render()}
+async function guruQuiz(id){
+  if(id===QID)return;
+  setQ(id);PEMB={};
+  try{const r=await api('pembahasan');if(r.ok&&QID===id)PEMB=await r.json()}catch(e){}
+  if(QID!==id)return;
+  render();poll();
+}
+function logout(){view='login';P=null;guru=false;PIN='';setQ('tiu1');render()}
 function jawab(h){
   if(!S||S.status!=='on'||!P||P.i>=Q.length||P.a[P.i]!==undefined||P.t0==null)return;
   const q=Q[P.i];P.a[P.i]=rem(q)<=0?'-':h;save();render();
@@ -97,20 +122,30 @@ function lanjut(){P.i++;P.t0=null;ensureT();if(P.t0==null)save();render()}
 async function ctl(a){
   if(!guru||!S)return;
   if(a==='mulai'&&armed!=='mulai'){armed='mulai';rCtl();setTimeout(()=>{armed='';rCtl()},4000);return}
-  armed='';note='';
+  armed='';note='';const z=QID;
   try{
     const r=await api('sesi',{method:'POST',body:JSON.stringify({aksi:a})});if(!r.ok)throw 0;
-    const j=await r.json();OFF=j.now-Date.now();S=j.sesi;
-  }catch(e){note='Perintah gagal dikirim.'}
+    const j=await r.json();if(z!==QID)return;OFF=j.now-Date.now();S=j.sesi;
+  }catch(e){if(z===QID)note='Perintah gagal dikirim.'}
   rCtl();
 }
 
-function hdr(){return`<div class="row sp" style="margin-bottom:10px"><b>${esc(nama)}</b>${!canW&&!guru?'<span class="mut" style="font-size:.8rem">Progres tersimpan di perangkat ini</span>':''}<button class="btn" data-a="out">Keluar</button></div>`}
+function hdr(){return`<div class="row sp" style="margin-bottom:10px"><span><b>${esc(nama)}</b>${view==='quiz'?' <span class="mut">· '+esc(zj())+'</span>':''}</span>${!canW&&!guru?'<span class="mut" style="font-size:.8rem">Progres tersimpan di perangkat ini</span>':''}<span class="row">${!guru&&view==='quiz'?'<button class="btn" data-a="pick">Ganti kuis</button>':''}<button class="btn" data-a="out">Keluar</button></span></div>`}
 function lock(t,m){A.innerHTML=hdr()+`<div class="c"><h2>${t}</h2><p class="mut">${m}</p></div>`}
-function render(){view==='login'?rLogin():view==='guru'?rGuru():rQuiz()}
+function render(){view==='login'?rLogin():view==='pick'?rPick():view==='guru'?rGuru():rQuiz()}
 function rLogin(msg,needPin){
-  let last=nama;if(!last)try{last=localStorage.getItem(LK+'last')||''}catch(e){}
-  A.innerHTML=`<div class="c"><h1>Kuis TPA</h1><p class="mut">7 Jurus Terlarang · ${Q.length} soal</p><label for="nm">Nama kamu</label><input id="nm" maxlength="40" autocomplete="off" value="${esc(last)}" placeholder="Tulis nama bebas">${needPin?'<label for="pin">PIN guru</label><input id="pin" type="password" autocomplete="off">':''}${msg?`<p style="color:var(--bad)">${esc(msg)}</p>`:''}<button class="btn p" data-a="login">Masuk</button><p class="mut" style="font-size:.9rem">Masuk lagi dengan nama yang sama untuk melanjutkan ke soal berikutnya.</p></div>`;
+  let last=nama;if(!last)try{last=localStorage.getItem(NK)||''}catch(e){}
+  const hz=QZ.find(z=>z.id===location.hash.slice(1));
+  A.innerHTML=`<div class="c"><h1>Kuis TIU</h1><p class="mut">${hz?hz.judul+' · '+(QS[hz.id]||[]).length+' soal':'TIU 1 dan TIU 2'}</p><label for="nm">Nama kamu</label><input id="nm" maxlength="40" autocomplete="off" value="${esc(last)}" placeholder="Tulis nama bebas">${needPin?'<label for="pin">PIN guru</label><input id="pin" type="password" autocomplete="off">':''}${msg?`<p style="color:var(--bad)">${esc(msg)}</p>`:''}<button class="btn p" data-a="login">Masuk</button><p class="mut" style="font-size:.9rem">Masuk lagi dengan nama yang sama untuk melanjutkan ke soal berikutnya.</p></div>`;
+}
+function rPick(){
+  A.innerHTML=hdr()+`<div class="c"><h2>Pilih kuis</h2><p class="mut">Pilih kuis yang diminta guru. Progres tiap kuis tersimpan terpisah.</p>${QZ.map(z=>`<button class="op" data-z="${z.id}"><b>${z.judul}</b><span>${(QS[z.id]||[]).length} soal</span><span class="chip" id="zs-${z.id}">…</span></button>`).join('')}</div>`;
+  QZ.forEach(async z=>{
+    let st='';
+    try{const r=await fetch('/api/sesi?q='+z.id,{cache:'no-store'});st=(await r.json()).sesi.status}catch(e){}
+    const e=document.getElementById('zs-'+z.id);if(!e||view!=='pick')return;
+    e.textContent={on:'Aktif',paused:'Dijeda',off:'Belum aktif'}[st]||'';e.className='chip '+({on:'on',paused:'ps',off:'of'}[st]||'');
+  });
 }
 function rQuiz(){
   if(S===undefined||!P){A.innerHTML=hdr()+'<div class="c">Menghubungkan ke kelas…</div>';return}
@@ -132,7 +167,7 @@ function rDone(){
   A.innerHTML=hdr()+`<div class="c"><h1>Selesai</h1><p>Benar <b>${c.b}</b> dari ${Q.length} soal. Salah ${c.s}, waktu habis ${c.h}.</p><div class="row">${Q.map((q,k)=>{const v=P.a[k];const ok=v===q.kunci;return`<span class="chip ${ok?'on':'of'}">${q.n}${ok?' ✓':v==='-'?' ⏱':' ✗'}</span>`}).join('')}</div></div>`;
 }
 function rGuru(){
-  A.innerHTML=hdr()+`<div class="c"><h2>Kontrol kelas</h2><div id="ctl"></div></div><div class="c"><h2>Progres siswa (sesi ini)</h2><div id="st"></div></div><h2>Soal dan pembahasan</h2>`
+  A.innerHTML=hdr()+`<div class="row" style="margin-bottom:10px">${QZ.map(z=>`<button class="btn${z.id===QID?' p':''}" data-z="${z.id}">${z.judul}</button>`).join('')}</div><div class="c"><h2>Kontrol kelas · ${esc(zj())}</h2><div id="ctl"></div></div><div class="c"><h2>Progres siswa (sesi ini)</h2><div id="st"></div></div><h2>Soal dan pembahasan · ${esc(zj())}</h2>`
    +Q.map(q=>`<div class="c q"><div class="row sp"><b>Soal ${q.n}</b><span class="chip">${esc(q.kat)}</span></div>${q.img?`<img src="${q.img}" alt="Soal ${q.n}">`:q.teks}${q.opsi?q.opsi.map((o,k)=>`<div class="op${'ABCDE'[k]===q.kunci?' ok':''}"><b>${'ABCDE'[k]}.</b><span>${o}</span></div>`).join(''):''}<p><b>Kunci: ${q.kunci}</b> ${q.sumber?`<span class="mut">${esc(q.sumber)}</span>`:''}</p><div class="bh"><b>Pembahasan</b>${PEMB[q.n]||''}</div></div>`).join('');
   rCtl();rStu();
 }
@@ -161,17 +196,19 @@ function tick(){
   if(r<=0){P.a[P.i]='-';save();render()}
 }
 A.addEventListener('click',e=>{
-  const b=e.target.closest('[data-a],[data-h]');if(!b)return;
+  const b=e.target.closest('[data-a],[data-h],[data-z]');if(!b)return;
   if(b.dataset.h){jawab(b.dataset.h);return}
+  if(b.dataset.z){view==='guru'?guruQuiz(b.dataset.z):pilih(b.dataset.z);return}
   const a=b.dataset.a,v=id=>(document.getElementById(id)||{}).value||'';
   if(a==='login')login(v('nm'),v('pin'));
   else if(a==='out')logout();
   else if(a==='next')lanjut();
+  else if(a==='pick')ganti();
   else ctl(a);
 });
 A.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='nm'||e.target.id==='pin'))login((document.getElementById('nm')||{}).value||'',(document.getElementById('pin')||{}).value||'')});
 (async()=>{
-  try{Q=await(await fetch('/soal.json')).json()}catch(e){A.innerHTML='<div class="c">Gagal memuat soal. Muat ulang halaman.</div>';return}
+  try{await Promise.all(QZ.map(async z=>{QS[z.id]=await(await fetch(z.soal)).json()}));setQ('tiu1')}catch(e){A.innerHTML='<div class="c">Gagal memuat soal. Muat ulang halaman.</div>';return}
   render();setInterval(poll,3000);setInterval(tick,500);
 })();
 </script>
